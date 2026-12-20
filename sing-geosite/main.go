@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -27,16 +28,25 @@ import (
 
 var githubClient *github.Client
 
+type bearerTransport struct {
+	token string
+}
+
+func (t bearerTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	clone := request.Clone(request.Context())
+	clone.Header.Set("Authorization", "Bearer "+t.token)
+	return http.DefaultTransport.RoundTrip(clone)
+}
+
 func init() {
-	accessToken, loaded := os.LookupEnv("ACCESS_TOKEN")
-	if !loaded {
+	accessToken := os.Getenv("ACCESS_TOKEN")
+	if accessToken == "" {
 		githubClient = github.NewClient(nil)
 		return
 	}
-	transport := &github.BasicAuthTransport{
-		Username: accessToken,
-	}
-	githubClient = github.NewClient(transport.Client())
+	githubClient = github.NewClient(&http.Client{
+		Transport: bearerTransport{token: accessToken},
+	})
 }
 
 func fetch(from string) (*github.RepositoryRelease, error) {
@@ -55,6 +65,9 @@ func get(downloadURL *string) ([]byte, error) {
 		return nil, err
 	}
 	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("download %s: unexpected HTTP status %s", *downloadURL, response.Status)
+	}
 	return io.ReadAll(response.Body)
 }
 
