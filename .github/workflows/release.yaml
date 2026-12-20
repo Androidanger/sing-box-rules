@@ -27,12 +27,16 @@ jobs:
       
       - name: Build geosite
         id: build_site
+        env:
+          ACCESS_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd sing-geosite
           go run -v .
 
       - name: Build geoip
         id: build_ip
+        env:
+          ACCESS_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd sing-geoip
           go run -v .
